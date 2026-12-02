@@ -69,8 +69,8 @@ const hms = s => Date.parse(`${s.replace(' ', 'T')}:00`);
 export function UriPanels({ uri }) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState(null);
-  const m = { l: 52, r: 18 };
-  const H1 = 240, H2 = 170, gap = 18, t1 = 22, b2 = 30;
+  const m = { l: 64, r: 18 };
+  const H1 = 240, H2 = 170, gap = 18, t1 = 22, b2 = 44;
   const hours = uri.hours;
   const { x, yL, yT, lt, tt, days } = useMemo(() => {
     const x = scale(hms(hours[0].t), hms(hours[hours.length - 1].t), m.l, width - m.r);
@@ -114,8 +114,10 @@ export function UriPanels({ uri }) {
       <div className="chart" ref={ref}>
         <svg width={width} height={total} role="img" aria-label={`Storm peak ${fmtGW(peak.mw)}; lowest temperature ${coldest.temp.toFixed(1)} °F.`}>
           <rect x={bandX0} y={t1 - 8} width={bandX1 - bandX0} height={total - t1 - b2 + 8} fill="var(--brass-soft)" />
-          <YGrid ticks={lt} y={yL} x0={m.l} x1={width - m.r} unit="MW" />
+          <YGrid ticks={lt} y={yL} x0={m.l} x1={width - m.r} />
+          <text className="axis-title" transform={`translate(15, ${t1 + H1 / 2}) rotate(-90)`} textAnchor="middle">System load (MW)</text>
           <YGrid ticks={tt} y={yT} x0={m.l} x1={width - m.r} format={v => `${v}°`} />
+          <text className="axis-title" transform={`translate(15, ${top2 + H2 / 2}) rotate(-90)`} textAnchor="middle">Temp (°F)</text>
           {32 >= tt[0] && 32 <= tt[tt.length - 1] && (
             <g>
               <line x1={m.l} x2={width - m.r} y1={yT(32)} y2={yT(32)} stroke={SERIES[0]} strokeOpacity="0.45" strokeWidth="1" />
@@ -123,10 +125,11 @@ export function UriPanels({ uri }) {
             </g>
           )}
           {days.map((d, i) => i % (narrow ? 4 : 2) === 0 && (
-            <text key={d} className="tick" x={x(hms(`${d} 00:00`))} y={total - b2 + 18} textAnchor="middle">
+            <text key={d} className="tick" x={x(hms(`${d} 00:00`))} y={total - b2 + 17} textAnchor="middle">
               {new Date(`${d}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
             </text>
           ))}
+          <text className="axis-title" x={(m.l + width - m.r) / 2} y={total - 6} textAnchor="middle">Date (February 2021)</text>
           <path d={linePath(loadPts)} fill="none" stroke="var(--bright)" strokeWidth="2" strokeLinejoin="round" />
           <path d={linePath(tempPts)} fill="none" stroke={SERIES[0]} strokeWidth="2" strokeLinejoin="round" />
           <g>

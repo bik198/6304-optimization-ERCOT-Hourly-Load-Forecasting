@@ -71,8 +71,8 @@ export function LineChart({ spec, compact = false, source = DEFAULT_SOURCE }) {
     [series, focusSeries],
   );
   const direct = shownLabels.length > 1 && shownLabels.length <= 4 && !spec.x.hourly;
-  const H = compact ? 268 : 318;
-  const m = { l: 58, r: direct ? 152 : 26, t: 22, b: 38 };
+  const H = compact ? 276 : 326;
+  const m = { l: 68, r: direct ? 152 : 26, t: 22, b: 46 };
 
   const geo = useMemo(() => {
     const xs = series.flatMap(s => s.points.map(p => p[0]));
@@ -135,13 +135,23 @@ export function LineChart({ spec, compact = false, source = DEFAULT_SOURCE }) {
               <text className="tick" x={m.l - 8} y={y.f(t)} dy="0.32em" textAnchor="end">{y.format(t)}</text>
             </g>
           ))}
-          {spec.y.unit && <text className="tick" x={m.l - 8} y={m.t - 9} textAnchor="end">{spec.y.unit}</text>}
+          {spec.y.label && (
+            <text
+              className="axis-title"
+              transform={`translate(15, ${(m.t + H - m.b) / 2}) rotate(-90)`}
+              textAnchor="middle"
+            >
+              {spec.y.label}{spec.y.unit ? ` (${spec.y.unit})` : ''}
+            </text>
+          )}
           {x.ticks.map(t => (
             <text key={t} className="tick" x={x.f(t)} y={H - m.b + 17} textAnchor="middle">
               {spec.x.hours ? String(t).padStart(2, '0') : spec.x.ticks ? spec.x.ticks.find(k => k.v === t)?.label : x.format(t)}
             </text>
           ))}
-          <text className="tick" x={width - m.r} y={H - 4} textAnchor="end">{spec.x.label}{spec.x.unit ? ` (${spec.x.unit})` : ''}</text>
+          <text className="axis-title" x={(m.l + width - m.r) / 2} y={H - 6} textAnchor="middle">
+            {spec.x.label}{spec.x.unit ? ` (${spec.x.unit})` : ''}
+          </text>
           {orderedSeries.map(s => {
             const pts = s.points.map(p => [x.f(p[0]), y.f(p[1])]);
             const isFocused = focusSeries === s.label;
@@ -200,27 +210,30 @@ export function RankChart({ spec, dots = false, compact = false, source = DEFAUL
   const [hover, setHover] = useState(null);
   const rows = spec.rows;
   const rowH = compact ? 26 : 30;
-  const labelW = 214, m = { t: 8, b: 28, r: 72 };
+  const labelW = 214, m = { t: 22, b: 42, r: 72 };
   const H = m.t + rows.length * rowH + m.b;
   const values = rows.map(r => r.value);
   const x = axis({ zero: !dots }, values, labelW, Math.max(labelW + 80, width - m.r), 5);
   const color = colorOf(spec.color);
+  const xAxisTitle = /mae/i.test(spec.title) ? `MAE (${spec.unit})` : /load/i.test(spec.title) ? `Average load (${spec.unit})` : `Value (${spec.unit})`;
+  const yAxisTitle = /month/i.test(spec.title) ? 'Month' : dots ? 'Setting' : 'Forecast model';
 
   return (
     <Figure
       title={spec.title}
       source={source}
-      table={<DataTable columns={['Setting', `Value (${spec.unit})`]} rows={rows.map(r => [r.label, fmtNum(r.value)])} />}
+      table={<DataTable columns={[yAxisTitle, xAxisTitle]} rows={rows.map(r => [r.label, fmtNum(r.value)])} />}
     >
       <div className="chart" ref={ref}>
         <svg width={width} height={H} role="img" aria-label={spec.title} onMouseLeave={() => setHover(null)}>
+          <text className="axis-title" x={labelW - 12} y={13} textAnchor="end">{yAxisTitle}</text>
           {x.ticks.map(t => (
             <g key={t}>
               <line x1={x.f(t)} x2={x.f(t)} y1={m.t} y2={H - m.b} stroke="var(--grid)" />
               <text className="tick" x={x.f(t)} y={H - m.b + 17} textAnchor="middle">{fmtInt(t)}</text>
             </g>
           ))}
-          <text className="tick" x={width - 8} y={H - m.b + 17} textAnchor="end">{spec.unit}</text>
+          <text className="axis-title" x={(labelW + width - m.r) / 2} y={H - 6} textAnchor="middle">{xAxisTitle}</text>
           {rows.map((r, i) => {
             const cy = m.t + i * rowH + rowH / 2;
             const fill = r.highlight ? color : 'var(--muted)';

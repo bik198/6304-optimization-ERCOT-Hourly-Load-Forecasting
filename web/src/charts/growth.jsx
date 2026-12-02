@@ -10,7 +10,7 @@ const ms = s => Date.parse(`${s.slice(0, 10)}T00:00:00`);
 export function GrowthTimeline({ weekly, splits, uriStart }) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState(null);
-  const H = 320, m = { l: 52, r: 18, t: 40, b: 30 };
+  const H = 336, m = { l: 64, r: 18, t: 40, b: 44 };
   const { x, y, ticks, pts, years } = useMemo(() => {
     const t0 = ms(weekly[0].d), t1 = ms(splits[2].end) + 864e5;
     const vals = weekly.map(w => w.mean);
@@ -52,11 +52,13 @@ export function GrowthTimeline({ weekly, splits, uriStart }) {
               </g>
             );
           })}
-          <YGrid ticks={ticks} y={y} x0={m.l} x1={width - m.r} unit="MW" />
+          <YGrid ticks={ticks} y={y} x0={m.l} x1={width - m.r} />
+          <text className="axis-title" transform={`translate(15, ${(m.t + H - m.b) / 2}) rotate(-90)`} textAnchor="middle">Weekly mean load (MW)</text>
           {years.map(yr => {
             const xx = x(ms(`${yr}-01-01`));
-            return <text key={yr} className="tick" x={xx} y={H - m.b + 18} textAnchor="middle">{yr}</text>;
+            return <text key={yr} className="tick" x={xx} y={H - m.b + 17} textAnchor="middle">{yr}</text>;
           })}
+          <text className="axis-title" x={(m.l + width - m.r) / 2} y={H - 6} textAnchor="middle">Year</text>
           <path d={`${linePath(pts)}L${pts[pts.length - 1][0]},${base}L${pts[0][0]},${base}Z`} fill="var(--bright)" fillOpacity="0.06" />
           <path d={linePath(pts)} fill="none" stroke="var(--bright)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
           <g>

@@ -56,7 +56,7 @@ export function SplitRange({ splits, compact = false }) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState(null);
   const train = splits[0];
-  const m = { l: 92, r: 124, t: 28, b: 28 };
+  const m = { l: 92, r: 124, t: 28, b: 44 };
   const rowH = compact ? 42 : 48;
   const H = m.t + splits.length * rowH + m.b;
   const ticks = niceTicks(Math.floor(Math.min(...splits.map(s => s.min)) / 10000) * 10000, Math.max(...splits.map(s => s.peak)), 5);
@@ -71,12 +71,14 @@ export function SplitRange({ splits, compact = false }) {
       <SplitBar splits={splits} />
       <div className="chart" ref={ref}>
         <svg width={width} height={H} role="img" aria-label={`The test split peaks at ${fmtGW(splits[2].peak)}, ${fmtGW(splits[2].peak - train.peak)} above the training maximum.`}>
+          <text className="axis-title" x={m.l - 12} y={m.t - 13} textAnchor="end">Split</text>
           {ticks.map(t => (
             <g key={t}>
               <line x1={x(t)} x2={x(t)} y1={m.t - 6} y2={H - m.b} stroke="var(--grid)" />
-              <text className="tick" x={x(t)} y={H - m.b + 18} textAnchor="middle">{fmtK(t)}</text>
+              <text className="tick" x={x(t)} y={H - m.b + 17} textAnchor="middle">{fmtK(t)}</text>
             </g>
           ))}
+          <text className="axis-title" x={(m.l + width - m.r) / 2} y={H - 6} textAnchor="middle">System load (MW)</text>
           <line x1={x(train.peak)} x2={x(train.peak)} y1={m.t - 10} y2={H - m.b} stroke="var(--brass)" strokeWidth="1.5" strokeDasharray="4 3" />
           <text className="ann" x={x(train.peak) - 6} y={m.t - 13} textAnchor="end">Training max {fmtGW(train.peak)}</text>
           {splits.map((s, i) => {

@@ -228,9 +228,9 @@ export function ForecastExplorer({ title, compact = false, source }) {
     return <div className="figure"><div className="figure-sub">Loading 2026 hourly test series…</div></div>;
   }
 
-  const H = compact ? 264 : 310;
+  const H = compact ? 276 : 320;
   const direct = view.seriesList.length <= 4 && view.labels.length > 1;
-  const m = { l: 58, r: direct ? 148 : 22, t: 28, b: 36 };
+  const m = { l: 68, r: direct ? 148 : 22, t: 18, b: 46 };
   const allVals = view.seriesList.flatMap(s => s.values);
   const yTicks = niceTicks(Math.floor(Math.min(...allVals) / 5000) * 5000, Math.max(...allVals), 5);
   const x = scale(0, Math.max(1, view.labels.length - 1), m.l, Math.max(m.l + 80, width - m.r));
@@ -355,13 +355,20 @@ export function ForecastExplorer({ title, compact = false, source }) {
 
       <div className="chart" ref={ref}>
         <svg width={width} height={H} role="img" aria-label={`Forecast vs measured load for ${rangeText}`} onMouseMove={onMove} onMouseLeave={() => setHoverIdx(null)}>
-          <YGrid ticks={yTicks} y={y} x0={m.l} x1={width - m.r} unit="MW" />
+          <YGrid ticks={yTicks} y={y} x0={m.l} x1={width - m.r} />
+          <text
+            className="axis-title"
+            transform={`translate(15, ${(m.t + H - m.b) / 2}) rotate(-90)`}
+            textAnchor="middle"
+          >
+            {view.mode === 'hourly' ? 'Hourly load (MW)' : 'Daily mean load (MW)'}
+          </text>
           {view.xTicks.map(t => (
             <text key={`${t.idx}-${t.label}`} className="tick" x={x(t.idx)} y={H - m.b + 17} textAnchor="middle">
               {t.label}
             </text>
           ))}
-          <text className="tick" x={width - m.r} y={H - 4} textAnchor="end">
+          <text className="axis-title" x={(m.l + width - m.r) / 2} y={H - 6} textAnchor="middle">
             {view.nDays === 1 ? 'Hour of day' : view.mode === 'hourly' ? 'Date & hour' : 'Date (daily mean)'}
           </text>
 

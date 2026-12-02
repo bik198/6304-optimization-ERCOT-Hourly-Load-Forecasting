@@ -18,8 +18,8 @@ function RawZonesPanel({ sample, compact }) {
   const [ref, width] = useWidth(300);
   const [hoverH, setHoverH] = useState(null);
   const { zones, processed } = sample;
-  const H = compact ? 212 : 234;
-  const m = { l: 42, r: 10, t: 26, b: 26 };
+  const H = compact ? 222 : 244;
+  const m = { l: 52, r: 10, t: 16, b: 38 };
   const ticks = niceTicks(0, Math.max(...processed.system), 4);
   const x = scale(0, 23, m.l, Math.max(m.l + 60, width - m.r));
   const y = scale(ticks[0], ticks[ticks.length - 1], H - m.b, m.t);
@@ -37,10 +37,12 @@ function RawZonesPanel({ sample, compact }) {
       </div>
       <div className="chart" ref={ref}>
         <svg width={width} height={H} role="img" aria-label="Raw hourly load across 8 weather zones and repeated system total">
-          <YGrid ticks={ticks} y={y} x0={m.l} x1={width - m.r} unit="MW" />
+          <YGrid ticks={ticks} y={y} x0={m.l} x1={width - m.r} />
+          <text className="axis-title" transform={`translate(12, ${(m.t + H - m.b) / 2}) rotate(-90)`} textAnchor="middle">Load (MW)</text>
           {[0, 6, 12, 18, 23].map(h => (
             <text key={h} className="tick" x={x(h)} y={H - m.b + 15} textAnchor="middle">{String(h).padStart(2, '0')}</text>
           ))}
+          <text className="axis-title" x={(m.l + width - m.r) / 2} y={H - 5} textAnchor="middle">Hour of day</text>
           <path
             d={linePath(processed.system.map((v, h) => [x(h), y(v)]))}
             fill="none"
@@ -101,8 +103,8 @@ function ProcessedLagsPanel({ sample, compact }) {
   const [ref, width] = useWidth(300);
   const [hoverH, setHoverH] = useState(null);
   const { processed } = sample;
-  const H = compact ? 212 : 234;
-  const m = { l: 42, r: 10, t: 26, b: 26 };
+  const H = compact ? 222 : 244;
+  const m = { l: 52, r: 10, t: 16, b: 38 };
   const allVals = [...processed.system, ...processed.lag1d, ...processed.lag7d, processed.roll7Min, processed.roll7Max];
   const ticks = niceTicks(Math.floor(Math.min(...allVals) / 5000) * 5000, Math.max(...allVals), 4);
   const x = scale(0, 23, m.l, Math.max(m.l + 60, width - m.r));
@@ -121,10 +123,12 @@ function ProcessedLagsPanel({ sample, compact }) {
       </div>
       <div className="chart" ref={ref}>
         <svg width={width} height={H} role="img" aria-label="Deduplicated system hourly load with 1-day lag, 7-day lag, and 7-day rolling range">
-          <YGrid ticks={ticks} y={y} x0={m.l} x1={width - m.r} unit="MW" />
+          <YGrid ticks={ticks} y={y} x0={m.l} x1={width - m.r} />
+          <text className="axis-title" transform={`translate(12, ${(m.t + H - m.b) / 2}) rotate(-90)`} textAnchor="middle">System load (MW)</text>
           {[0, 6, 12, 18, 23].map(h => (
             <text key={h} className="tick" x={x(h)} y={H - m.b + 15} textAnchor="middle">{String(h).padStart(2, '0')}</text>
           ))}
+          <text className="axis-title" x={(m.l + width - m.r) / 2} y={H - 5} textAnchor="middle">Hour of day</text>
           {/* 7-day rolling min-max envelope + mean */}
           <rect
             x={m.l}
@@ -189,8 +193,8 @@ function EngineeredFeaturesPanel({ sample, compact }) {
   const [ref, width] = useWidth(300);
   const [hoverIdx, setHoverIdx] = useState(null);
   const feats = sample.features;
-  const H = compact ? 212 : 234;
-  const m = { l: 34, r: 8, t: 26, b: 26 };
+  const H = compact ? 222 : 244;
+  const m = { l: 46, r: 8, t: 16, b: 38 };
   const maxAbs = Math.max(2.5, Math.ceil(Math.max(...feats.map(f => Math.abs(f.scaled))) * 2) / 2);
   const ticks = [-Math.floor(maxAbs), 0, Math.floor(maxAbs)];
   const innerW = Math.max(80, width - m.l - m.r);
@@ -223,12 +227,13 @@ function EngineeredFeaturesPanel({ sample, compact }) {
               <text className="tick" x={m.l - 6} y={y(t)} dy="0.32em" textAnchor="end">{t > 0 ? `+${t}` : t}</text>
             </g>
           ))}
-          <text className="tick" x={m.l - 6} y={m.t - 6} textAnchor="end">σ</text>
+          <text className="axis-title" transform={`translate(12, ${(m.t + H - m.b) / 2}) rotate(-90)`} textAnchor="middle">Z-score (σ)</text>
           {[0, 24, 48, 56].map(idx => (
             <text key={idx} className="tick" x={m.l + idx * barStep} y={H - m.b + 15} textAnchor="start">
               {idx === 0 ? 'd−1' : idx === 24 ? 'd−7' : idx === 48 ? 'roll' : 'cal'}
             </text>
           ))}
+          <text className="axis-title" x={(m.l + width - m.r) / 2} y={H - 5} textAnchor="middle">Feature group (1–67)</text>
           {feats.map((f, i) => {
             const x0 = m.l + i * barStep;
             const yv = y(f.scaled);

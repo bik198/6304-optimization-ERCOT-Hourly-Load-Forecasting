@@ -16,7 +16,7 @@ export function HourProfile({ hourly }) {
   const [mode, setMode] = useState('seasons');
   const [ref, width] = useWidth();
   const [hover, setHover] = useState(null);
-  const H = 340, m = { l: 52, r: 18, t: 22, b: 30 };
+  const H = 352, m = { l: 64, r: 18, t: 22, b: 44 };
 
   const series = mode === 'seasons'
     ? SEASONS.map(s => ({ key: s.key, label: s.label, color: SEASON_COLOR[s.key], values: hourly.seasons[s.key] }))
@@ -56,8 +56,10 @@ export function HourProfile({ hourly }) {
     >
       <div className="chart" ref={ref}>
         <svg width={width} height={H} role="img" aria-label={`Summer mean peaks at ${hourLabel(sPeakH)} (${fmtGW(summer[sPeakH])}).`}>
-          <YGrid ticks={ticks} y={y} x0={m.l} x1={width - m.r} unit="MW" />
-          {[0, 3, 6, 9, 12, 15, 18, 21, 23].map(h => <text key={h} className="tick" x={x(h)} y={H - m.b + 18} textAnchor="middle">{hourLabel(h)}</text>)}
+          <YGrid ticks={ticks} y={y} x0={m.l} x1={width - m.r} />
+          <text className="axis-title" transform={`translate(15, ${(m.t + H - m.b) / 2}) rotate(-90)`} textAnchor="middle">Mean load (MW)</text>
+          {[0, 3, 6, 9, 12, 15, 18, 21, 23].map(h => <text key={h} className="tick" x={x(h)} y={H - m.b + 17} textAnchor="middle">{hourLabel(h)}</text>)}
+          <text className="axis-title" x={(m.l + width - m.r) / 2} y={H - 6} textAnchor="middle">Hour of day</text>
           {series.map(s => (
             <path key={`${mode}-${s.key}`} d={linePath(s.values.map((v, h) => [x(h), y(v)]))} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
           ))}
