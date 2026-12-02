@@ -23,7 +23,7 @@ from src.config import (
     RAW_CSV_PATH,
     SYSTEM_CSV_PATH,
 )
-from src.data_pipeline import audit_and_deduplicate, split_and_prepare_features
+from src.data_pipeline import audit_and_deduplicate, build_day_ahead_features
 
 
 class TestStep0Pipeline(unittest.TestCase):
@@ -33,7 +33,7 @@ class TestStep0Pipeline(unittest.TestCase):
     def setUpClass(cls) -> None:
         """Load and process the raw ERCOT CSV once across all four unit tests."""
         cls.system_data, cls.audit = audit_and_deduplicate(RAW_CSV_PATH)
-        cls.bundle = split_and_prepare_features(cls.system_data)
+        cls.bundle = build_day_ahead_features(cls.system_data)
 
     def test_audit_matches_proposal_profile(self) -> None:
         """Verify audited counts match Proposal Section 3.1 (rows, zones, sources, DST, missingness)."""
@@ -99,7 +99,7 @@ class TestStep0Pipeline(unittest.TestCase):
         for i, s in enumerate(mutated_sys["split"]):
             if s == "test":
                 mutated_sys["system_total_mw"][i] += 25_000.0
-        mutated_bundle = split_and_prepare_features(mutated_sys)
+        mutated_bundle = build_day_ahead_features(mutated_sys)
 
         non_test_mask = self.bundle["splits"] != "test"
         np.testing.assert_allclose(
@@ -123,7 +123,7 @@ class TestStep0Pipeline(unittest.TestCase):
         for i, ts in enumerate(mutated_one["timestamp"]):
             if ts[:10] == target_date_to_perturb:
                 mutated_one["system_total_mw"][i] += 10_000.0
-        one_bundle = split_and_prepare_features(mutated_one)
+        one_bundle = build_day_ahead_features(mutated_one)
         idx_10 = test_indices[10]
         np.testing.assert_allclose(one_bundle["X_raw"][idx_10], self.bundle["X_raw"][idx_10], atol=0.0)
         self.assertGreater(np.mean(one_bundle["Y"][idx_10] - self.bundle["Y"][idx_10]), 9_999.0)

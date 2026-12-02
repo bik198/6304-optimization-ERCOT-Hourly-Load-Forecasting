@@ -11,7 +11,7 @@ Main Workflow:
        verifies that `system_total_mw` repeats identically across the 8 ERCOT weather
        zones, audits DST fall-back hours / missing dates / missing weather values, and
        collapses the table into 77,496 unique hourly system records.
-    2. `split_and_prepare_features()` builds day-ahead forecasting pairs (at the end
+    2. `build_day_ahead_features()` builds day-ahead forecasting pairs (at the end
        of day `d`, predict all 24 hours of day `d+1`) using strictly causal past load
        and deterministic calendar variables, while fitting scalers strictly on `train`.
     3. `save_system_csv()` exports the clean 77,496-row hourly system table.
@@ -67,7 +67,7 @@ def assign_split(ts_str: str) -> str:
     return "test"
 
 
-def _summarize_load_dict(vals: np.ndarray, include_hours: bool = False) -> dict[str, Any]:
+def _load_summary_stats(vals: np.ndarray, include_hours: bool = False) -> dict[str, Any]:
     """Compute rounded summary statistics (mean, std, min, median, max MW) for a load array."""
     summary: dict[str, Any] = {}
     if include_hours:
@@ -84,7 +84,7 @@ def _summarize_load_dict(vals: np.ndarray, include_hours: bool = False) -> dict[
     return summary
 
 
-def _four_stat_vec(arr: np.ndarray) -> np.ndarray:
+def _mean_std_min_max(arr: np.ndarray) -> np.ndarray:
     """Return [mean, std, min, max] summary vector for a rolling load window."""
     return np.array(
         [float(np.mean(arr)), float(np.std(arr)), float(np.min(arr)), float(np.max(arr))],
@@ -176,45 +176,45 @@ def audit_and_deduplicate(raw_csv_path: Path) -> tuple[dict[str, Any], dict[str,
                 uri_zone_rows += 1
 
             # Track raw weather missingness both globally and by chronological split
-            split_lbl = assign_split(ts)
+            split_name = assign_split(ts)
             weather_vals: dict[str, float] = {}
-            for wcol in WEATHER_COLUMNS:
-                val = _parse_float(row[wcol])
-                weather_vals[wcol] = val
+            for weather_col in WEATHER_COLUMNS:
+                val = _parse_float(row[weather_col])
+                weather_vals[weather_col] = val
                 if np.isnan(val):
-                    missing_raw_by_col[wcol] += 1
-                    missing_raw_by_split[f"{wcol}:{split_lbl}"] += 1
+                    missing_raw_by_col[weather_col] += 1
+                    missing_raw_by_split[f"{weather_col}:{split_name}"] += 1
 
             # Create or update the deduplicated hourly bucket for this (timestamp, DSTFlag)
             key = (ts, dst_flag)
-            rec = hourly_records.get(key)
-            if rec is None:
-                rec = {
+            hour_record = hourly_records.get(key)
+            if hour_record is None:
+                hour_record = {
                     "timestamp": ts,
                     "dst_flag": dst_flag,
                     "source": source,
                     "uri_flag": uri_flag,
                     "system_total_mw": sys_mw,
                     "zone_loads": {},
-                    "weather_lists": {wcol: [] for wcol in WEATHER_COLUMNS},
+                    "weather_lists": {weather_col: [] for weather_col in WEATHER_COLUMNS},
                 }
-                hourly_records[key] = rec
+                hourly_records[key] = hour_record
                 ordered_keys.append(key)
             else:
                 # Sanity check: ensure system-wide values really are identical across all 8 zones
-                spread = abs(rec["system_total_mw"] - sys_mw)
+                spread = abs(hour_record["system_total_mw"] - sys_mw)
                 if spread > max_sys_spread:
                     max_sys_spread = spread
-                if rec["source"] != source:
+                if hour_record["source"] != source:
                     source_mismatch_count += 1
-                if rec["uri_flag"] != uri_flag:
+                if hour_record["uri_flag"] != uri_flag:
                     uri_mismatch_count += 1
 
             # Store each individual zone's load and accumulate non-NaN weather values
-            rec["zone_loads"][zone] = load_mw
-            for wcol, val in weather_vals.items():
+            hour_record["zone_loads"][zone] = load_mw
+            for weather_col, val in weather_vals.items():
                 if not np.isnan(val):
-                    rec["weather_lists"][wcol].append(val)
+                    hour_record["weather_lists"][weather_col].append(val)
 
     # Sort chronologically by timestamp string, placing DSTFlag=False before DSTFlag=True
     # on the 9 November fall-back nights so time flows strictly forward.
@@ -233,53 +233,53 @@ def audit_and_deduplicate(raw_csv_path: Path) -> tuple[dict[str, Any], dict[str,
     weather_mean_arr = {w: np.full(n_hours, np.nan, dtype=np.float64) for w in WEATHER_COLUMNS}
 
     # Count occurrences of each timestamp string (without DSTFlag) to detect fall-back pairs
-    ts_only_counter: Counter[str] = Counter()
+    timestamp_counts: Counter[str] = Counter()
     for idx, key in enumerate(ordered_keys):
-        rec = hourly_records[key]
-        ts = rec["timestamp"]
-        ts_only_counter[ts] += 1
+        hour_record = hourly_records[key]
+        ts = hour_record["timestamp"]
+        timestamp_counts[ts] += 1
         timestamps.append(ts)
-        dst_flags[idx] = rec["dst_flag"]
-        sources.append(rec["source"])
-        uri_flags[idx] = rec["uri_flag"]
+        dst_flags[idx] = hour_record["dst_flag"]
+        sources.append(hour_record["source"])
+        uri_flags[idx] = hour_record["uri_flag"]
         splits.append(assign_split(ts))
-        system_total_mw[idx] = rec["system_total_mw"]
+        system_total_mw[idx] = hour_record["system_total_mw"]
 
         # Record each zone's hourly MW and compute their exact cross-zone sum
-        zsum = 0.0
+        zone_sum_mw = 0.0
         for z in EXPECTED_ZONES:
-            val = rec["zone_loads"][z]
+            val = hour_record["zone_loads"][z]
             zone_loads_arr[z][idx] = val
-            zsum += val
-        zone_load_sum_mw[idx] = zsum
+            zone_sum_mw += val
+        zone_load_sum_mw[idx] = zone_sum_mw
 
         # Compute system-wide cross-zone average weather for each valid variable
-        for wcol in WEATHER_COLUMNS:
-            vals = rec["weather_lists"][wcol]
+        for weather_col in WEATHER_COLUMNS:
+            vals = hour_record["weather_lists"][weather_col]
             if vals:
-                weather_mean_arr[wcol][idx] = float(np.mean(vals))
+                weather_mean_arr[weather_col][idx] = float(np.mean(vals))
 
     # Leakage Control #1: Fit weather median imputation strictly on `train` hours (2018-2023)
     # so validation/test weather distributions never leak into training imputation rules.
     train_mask = np.array([s == "train" for s in splits], dtype=bool)
     weather_impute_medians: dict[str, float] = {}
-    for wcol in WEATHER_COLUMNS:
-        arr = weather_mean_arr[wcol]
+    for weather_col in WEATHER_COLUMNS:
+        arr = weather_mean_arr[weather_col]
         train_valid = arr[train_mask & ~np.isnan(arr)]
         med = float(np.median(train_valid)) if train_valid.size > 0 else 0.0
-        weather_impute_medians[wcol] = med
+        weather_impute_medians[weather_col] = med
         nan_mask = np.isnan(arr)
         if np.any(nan_mask):
             arr[nan_mask] = med
 
     # Identify all 9 DST fall-back repeated timestamps and any missing calendar dates
-    dst_repeated_timestamps = sorted(ts for ts, cnt in ts_only_counter.items() if cnt > 1)
+    dst_repeated_timestamps = sorted(ts for ts, count in timestamp_counts.items() if count > 1)
     missing_dates = _find_missing_dates(timestamps)
 
     # Summarize hourly load distributions for Train, Validation, and Test splits
     split_hour_counts = dict(Counter(splits))
     split_load_stats = {
-        split_name: _summarize_load_dict(
+        split_name: _load_summary_stats(
             system_total_mw[np.array([s == split_name for s in splits], dtype=bool)],
             include_hours=True,
         )
@@ -297,7 +297,7 @@ def audit_and_deduplicate(raw_csv_path: Path) -> tuple[dict[str, Any], dict[str,
         "columns": list(columns),
         "unique_timestamp_dst_pairs": n_hours,
         "expected_unique_hours": EXPECTED_TIMESTAMPS,
-        "unique_timestamps_without_dst": len(ts_only_counter),
+        "unique_timestamps_without_dst": len(timestamp_counts),
         "dst_repeated_hours_count": len(dst_repeated_timestamps),
         "dst_repeated_timestamps": dst_repeated_timestamps,
         "missing_calendar_dates": missing_dates,
@@ -328,7 +328,7 @@ def audit_and_deduplicate(raw_csv_path: Path) -> tuple[dict[str, Any], dict[str,
         },
         "split_hour_counts": split_hour_counts,
         "split_load_stats_mw": split_load_stats,
-        "overall_load_stats_mw": _summarize_load_dict(system_total_mw),
+        "overall_load_stats_mw": _load_summary_stats(system_total_mw),
     }
 
     system_data: dict[str, Any] = {
@@ -345,7 +345,7 @@ def audit_and_deduplicate(raw_csv_path: Path) -> tuple[dict[str, Any], dict[str,
     return system_data, audit_summary
 
 
-def _build_daily_profiles(system_data: dict[str, Any]) -> dict[date, dict[str, Any]]:
+def build_daily_load_profiles(system_data: dict[str, Any]) -> dict[date, dict[str, Any]]:
     """Aggregate the hourly system array into fixed 24-hour clock vectors [00..23] per day.
 
     Handling Daylight Saving Time (DST) transitions cleanly:
@@ -367,10 +367,10 @@ def _build_daily_profiles(system_data: dict[str, Any]) -> dict[date, dict[str, A
     dst_flags = system_data["dst_flag"]
     weather = system_data["weather_mean"]
 
-    for d, idxs in grouped.items():
+    for day, hour_indices in grouped.items():
         # Bucket indices by clock hour 0..23 within this calendar day
         hour_buckets: dict[int, list[int]] = defaultdict(list)
-        for i in idxs:
+        for i in hour_indices:
             hr = int(system_data["timestamp"][i][11:13])
             hour_buckets[hr].append(i)
 
@@ -380,7 +380,7 @@ def _build_daily_profiles(system_data: dict[str, Any]) -> dict[date, dict[str, A
             load_24[hr] = float(np.mean(sys_mw[b_idxs]))
 
         # Fill skipped 02:00 slot on spring-forward 23h days via adjacent-hour average
-        is_dst_day = len(idxs) != 24 or any(bool(dst_flags[i]) for i in idxs)
+        is_dst_day = len(hour_indices) != 24 or any(bool(dst_flags[i]) for i in hour_indices)
         if np.isnan(load_24[2]) and not np.isnan(load_24[1]) and not np.isnan(load_24[3]):
             load_24[2] = 0.5 * (load_24[1] + load_24[3])
         if np.any(np.isnan(load_24)):
@@ -388,22 +388,22 @@ def _build_daily_profiles(system_data: dict[str, Any]) -> dict[date, dict[str, A
             load_24 = np.interp(np.arange(24), valid_hrs, load_24[valid_hrs])
 
         # Precompute target-day weather summaries (mean/min/max across 4 vars) for optional upper-bound runs
-        idx_arr = np.array(idxs, dtype=np.int64)
+        hour_index_array = np.array(hour_indices, dtype=np.int64)
         weather_summary = np.array(
             [
-                float(stat(weather[col][idx_arr]))
+                float(stat(weather[col][hour_index_array]))
                 for col in ("temp_f", "dwpt", "rhum", "wspd")
                 for stat in (np.mean, np.min, np.max)
             ],
             dtype=np.float64,
         )
 
-        daily[d] = {
+        daily[day] = {
             "load_24": load_24,
-            "raw_hour_count": len(idxs),
+            "raw_hour_count": len(hour_indices),
             "is_dst_transition": is_dst_day,
-            "is_uri": bool(np.any(uri_flags[idx_arr])),
-            "split": system_data["split"][idxs[0]],
+            "is_uri": bool(np.any(uri_flags[hour_index_array])),
+            "split": system_data["split"][hour_indices[0]],
             "weather_summary": weather_summary,
         }
     return daily
@@ -435,27 +435,28 @@ def _calendar_features(target_day: date, is_dst_transition: bool) -> np.ndarray:
 
 def get_day_ahead_feature_names() -> list[str]:
     """Return ordered human-readable column names for all 67 causal day-ahead features."""
-    names = [f"lag_1d_h{h:02d}" for h in range(24)]
-    names += [f"lag_7d_h{h:02d}" for h in range(24)]
-    names += ["past_2to6d_mean", "past_2to6d_std", "past_2to6d_min", "past_2to6d_max"]
-    names += ["roll_7d_mean", "roll_7d_std", "roll_7d_min", "roll_7d_max"]
+    # Every load is the hourly system load in MW; "days before" counts back from the target day.
+    names = [f"load_1_day_before_hour_{h:02d}" for h in range(24)]
+    names += [f"load_7_days_before_hour_{h:02d}" for h in range(24)]
+    names += [f"load_2_to_6_days_before_{stat}" for stat in ("mean", "std", "min", "max")]
+    names += [f"load_last_7_days_{stat}" for stat in ("mean", "std", "min", "max")]
     names += ["target_month_sin", "target_month_cos"]
-    names += [f"target_dow_{i}" for i in range(7)]
+    names += [f"target_is_{day}" for day in ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')]
     names += ["target_is_weekend", "target_is_dst_transition"]
     return names
 
 
-def split_and_prepare_features(system_data: dict[str, Any]) -> dict[str, Any]:
+def build_day_ahead_features(system_data: dict[str, Any]) -> dict[str, Any]:
     """Build leakage-safe day-ahead 24h supervised matrices `(X_raw, X_scaled, Y)`.
 
     Forecast Issuance Protocol (Proposal Section 4.1):
       Standing at the end of origin day `d` (23:00), predict the 24 hourly loads of
       tomorrow `target_d = d + 1`. Only information observed on or before day `d` plus
       deterministic calendar features of `d + 1` enters `X_raw`:
-        1. `lag_1d` (24 features): Today's (`origin_d`) 24 hourly loads.
-        2. `lag_7d` (24 features): Same weekday one week ago (`target_d - 7d == origin_d - 6d`).
-        3. `past_2to6d_summary` (4 features): Mean, std, min, max across available days in `[d-5..d-1]`.
-        4. `roll_7d_summary` (4 features): Mean, std, min, max across available days in `[d-6..d]`.
+        1. `load_1_day_before_hour_HH` (24 features): Today's (`origin_d`) 24 hourly loads.
+        2. `load_7_days_before_hour_HH` (24 features): Same weekday one week ago (`target_d - 7d == origin_d - 6d`).
+        3. `load_2_to_6_days_before_*` (4 features): Mean, std, min, max across available days in `[d-5..d-1]`.
+        4. `load_last_7_days_*` (4 features): Mean, std, min, max across available days in `[d-6..d]`.
         5. `calendar` (11 features): Cyclical month, day-of-week one-hot, weekend, DST transition.
 
     Leakage Controls:
@@ -465,12 +466,12 @@ def split_and_prepare_features(system_data: dict[str, Any]) -> dict[str, Any]:
         `upper_bound_weather_only` for optional non-causal upper-bound ablation checks only.
       - Feature standardization (`scaler_mean`, `scaler_std`) is fit strictly on `train` days.
     """
-    daily = _build_daily_profiles(system_data)
+    daily = build_daily_load_profiles(system_data)
     sorted_dates = sorted(daily.keys())
 
     x_rows: list[np.ndarray] = []
     y_rows: list[np.ndarray] = []
-    ub_weather_rows: list[np.ndarray] = []
+    target_day_weather_rows: list[np.ndarray] = []
     origin_dates: list[str] = []
     target_dates: list[str] = []
     sample_splits: list[str] = []
@@ -480,39 +481,39 @@ def split_and_prepare_features(system_data: dict[str, Any]) -> dict[str, Any]:
     for origin_d in sorted_dates:
         target_d = origin_d + timedelta(days=1)
         # Same weekday 7 days before target_d corresponds to (origin_d - 6 days)
-        lag7_d = target_d - timedelta(days=7)
+        same_weekday_last_week = target_d - timedelta(days=7)
 
-        # Skip boundaries where tomorrow (`target_d`) or the 7-day baseline (`lag7_d`) is absent
+        # Skip boundaries where tomorrow (`target_d`) or the 7-day baseline (`same_weekday_last_week`) is absent
         # (e.g., first 6 days of Jan 2018, or adjacent to missing date 2026-10-30).
-        if target_d not in daily or lag7_d not in daily:
+        if target_d not in daily or same_weekday_last_week not in daily:
             continue
 
         # Collect days [d-5 .. d-1] (robust to a single missing intermediate day)
-        past_2to6_loads = [
+        loads_2_to_6_days_before = [
             daily[origin_d - timedelta(days=k)]["load_24"]
             for k in range(1, 6)
             if (origin_d - timedelta(days=k)) in daily
         ]
-        if not past_2to6_loads:
+        if not loads_2_to_6_days_before:
             continue
 
         # Collect the full trailing 7-day window [d-6 .. d] available at forecast issuance
-        roll_7d_loads = [
+        loads_last_7_days = [
             daily[origin_d - timedelta(days=k)]["load_24"]
             for k in range(0, 7)
             if (origin_d - timedelta(days=k)) in daily
         ]
-        lag_1d_vec = daily[origin_d]["load_24"]
-        lag_7d_vec = daily[lag7_d]["load_24"]
-        summary_2to6 = _four_stat_vec(np.concatenate(past_2to6_loads))
-        summary_7d = _four_stat_vec(np.concatenate(roll_7d_loads))
-        cal_vec = _calendar_features(target_d, daily[target_d]["is_dst_transition"])
+        load_1_day_before = daily[origin_d]["load_24"]
+        load_7_days_before = daily[same_weekday_last_week]["load_24"]
+        stats_2_to_6_days_before = _mean_std_min_max(np.concatenate(loads_2_to_6_days_before))
+        stats_last_7_days = _mean_std_min_max(np.concatenate(loads_last_7_days))
+        calendar_inputs = _calendar_features(target_d, daily[target_d]["is_dst_transition"])
 
         # Concatenate all 67 causal predictors into one row vector for origin_d -> target_d
-        feat_vec = np.concatenate([lag_1d_vec, lag_7d_vec, summary_2to6, summary_7d, cal_vec])
-        x_rows.append(feat_vec)
+        feature_row = np.concatenate([load_1_day_before, load_7_days_before, stats_2_to_6_days_before, stats_last_7_days, calendar_inputs])
+        x_rows.append(feature_row)
         y_rows.append(daily[target_d]["load_24"])
-        ub_weather_rows.append(daily[target_d]["weather_summary"])
+        target_day_weather_rows.append(daily[target_d]["weather_summary"])
         origin_dates.append(origin_d.isoformat())
         target_dates.append(target_d.isoformat())
         # Assign sample split according to the target day being predicted
@@ -522,7 +523,7 @@ def split_and_prepare_features(system_data: dict[str, Any]) -> dict[str, Any]:
 
     X_raw = np.vstack(x_rows)
     Y = np.vstack(y_rows)
-    upper_bound_weather_only = np.vstack(ub_weather_rows)
+    upper_bound_weather_only = np.vstack(target_day_weather_rows)
     splits_arr = np.array(sample_splits)
 
     # Leakage Control #2: Compute mean & std strictly from `train` rows (2018-2023),
@@ -595,7 +596,7 @@ def build_feature_dict_from_raw(raw_csv_path: Path) -> tuple[dict[str, Any], dic
         to `audit_summary`.
     """
     system_data, audit_summary = audit_and_deduplicate(raw_csv_path)
-    dataset_bundle = split_and_prepare_features(system_data)
+    dataset_bundle = build_day_ahead_features(system_data)
     splits = dataset_bundle["splits"]
     audit_summary["day_ahead_sample_counts"] = {
         "total_days": int(len(splits)),

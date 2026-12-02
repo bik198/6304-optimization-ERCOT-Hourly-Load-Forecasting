@@ -1347,3 +1347,62 @@ svg .label { fill: var(--muted); font-size: 11px; font-weight: 600; }
     page-break-after: auto;
   }
 }
+
+
+/* ---------- Raw -> Processed -> Feature-Engineered 3-Panel Visual (Slide 01) ---------- */
+.pipe-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 1080px) {
+  .pipe-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.pipe-panel {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 10px 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+:root[data-theme='light'] .pipe-panel {
+  background: var(--bg-secondary);
+  border-color: var(--border-input);
+}
+.pipe-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pipe-tag {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-bright);
+}
+.pipe-sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+.pipe-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+.pipe-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.pipe-legend i {
+  width: 8px;
+  height: 3px;
+  border-radius: 2px;
+  display: inline-block;
+}

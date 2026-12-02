@@ -12,11 +12,22 @@ mkdirSync(OUT_DIR, { recursive: true });
 const assetsDir = join(DIST_DIR, 'assets');
 const assetFiles = readdirSync(assetsDir);
 
-const cssFile = assetFiles.find(f => f.endsWith('.css'));
-const jsFile = assetFiles.find(f => f.endsWith('.js'));
-if (!cssFile || !jsFile) {
+// The single-file build inlines exactly one script and one stylesheet. If Vite ever splits the
+// app into several chunks (dynamic import, manual chunks), inlining only one would produce a
+// file that loads but breaks at runtime, so stop here instead.
+const cssFiles = assetFiles.filter(f => f.endsWith('.css'));
+const jsFiles = assetFiles.filter(f => f.endsWith('.js'));
+if (!cssFiles.length || !jsFiles.length) {
   throw new Error('Run `npm run build` before `bundle_offline.mjs`.');
 }
+if (cssFiles.length > 1 || jsFiles.length > 1) {
+  throw new Error(
+    `Offline bundle expects one JS and one CSS file in dist/assets, found JS [${jsFiles.join(', ')}] ` +
+    `and CSS [${cssFiles.join(', ')}]. Remove the code split or extend this script to inline every chunk.`,
+  );
+}
+const [cssFile] = cssFiles;
+const [jsFile] = jsFiles;
 
 // Inline woff2 font URLs inside CSS as base64 data URIs so zero external file requests occur on file:///
 let cssText = readFileSync(join(assetsDir, cssFile), 'utf8');
@@ -33,8 +44,8 @@ cssText = cssText.replace(/url\(\s*['"]?(?:\.\/|\.\.\/assets\/|assets\/)?([^'")?
 const jsText = readFileSync(join(assetsDir, jsFile), 'utf8');
 
 const inlineData = {
-  'beads.json': JSON.parse(readFileSync(join(DATA_DIR, 'beads.json'), 'utf8')),
-  'story.json': JSON.parse(readFileSync(join(DATA_DIR, 'story.json'), 'utf8')),
+  'code_steps.json': JSON.parse(readFileSync(join(DATA_DIR, 'code_steps.json'), 'utf8')),
+  'slides.json': JSON.parse(readFileSync(join(DATA_DIR, 'slides.json'), 'utf8')),
   'eda.json': JSON.parse(readFileSync(join(DATA_DIR, 'eda.json'), 'utf8')),
   images: {},
 };
@@ -53,7 +64,7 @@ try {
 
 const safeJson = JSON.stringify(inlineData).replace(/<\//g, '<\\/');
 const safeJs = jsText.replace(/<\/script/gi, '<\\/script');
-const docTitle = inlineData['story.json']?.project?.docTitle || 'Beadline Offline';
+const docTitle = inlineData['slides.json']?.project?.docTitle || 'Beadline Offline';
 
 const html = `<!doctype html>
 <html lang="en" data-theme="dark">
