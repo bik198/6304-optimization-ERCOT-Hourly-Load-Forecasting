@@ -160,6 +160,39 @@ def chart_peak_day(frame, worst):
             "x": {"label": "Hour of day", "hours": True}, "y": {"label": "Load", "unit": "MW"}, "series": out}
 
 
+def chart_full_test_set(frame):
+    """Daily mean forecast vs. measured load across all 301 matched test days (Jan–Nov 2026)."""
+    daily = (
+        frame.assign(day=frame["timestamp"].dt.normalize())
+        .groupby("day")[["actual", "lstm", "ffn_sgd", "ffn_armijo", "ridge", "svr", "previous_day"]]
+        .mean()
+        .sort_index()
+    )
+    dates = [f"{dt:%b %d, %Y}" for dt in daily.index]
+    ticks = [
+        {"v": i, "label": f"{dt:%b}"}
+        for i, dt in enumerate(daily.index)
+        if i == 0 or dt.month != daily.index[i - 1].month
+    ]
+    pts = lambda col: [[i, round_or_none(v, 0)] for i, v in enumerate(daily[col])]
+    out = [
+        {"label": "Measured load", "color": None, "points": pts("actual")},
+        series("lstm", pts("lstm")),
+        series("ridge", pts("ridge")),
+        series("ffn_sgd", pts("ffn_sgd"), secondary=True),
+        series("ffn_armijo", pts("ffn_armijo"), secondary=True),
+        series("svr", pts("svr"), secondary=True),
+        series("previous_day", pts("previous_day"), secondary=True),
+    ]
+    return {
+        "type": "line",
+        "title": f"Full 2026 test set ({daily.index.min():%b %d} – {daily.index.max():%b %d, %Y}, {len(daily)} matched days): daily mean forecast vs. measured load",
+        "x": {"label": "2026 test date (daily mean)", "ticks": ticks, "dates": dates},
+        "y": {"label": "Daily mean load", "unit": "MW"},
+        "series": out,
+    }
+
+
 def chart_last_test_day(frame):
     """Forecast vs. measured load on the final matched test day in the 2026 evaluation cohort."""
     last_date = frame["timestamp"].dt.normalize().max()
@@ -542,7 +575,7 @@ def build_slides(eda, notes, facts):
                 [f"#{facts['rank']['ffn_sgd']} · {fmt_number(test_scores.loc['ffn_sgd', 'mae_mw'])} MW", "Feed-forward network, SGD"],
                 [f"{facts['wins']['wins']} of {facts['wins']['days']} days", f"LSTM daily MAE below Ridge ({facts['wins']['share'] * 100:.1f}%)"],
             ],
-            "charts": [chart_scores(frame), chart_last_test_day(frame)],
+            "charts": [chart_scores(frame), chart_full_test_set(frame), chart_last_test_day(frame)],
             "callouts": [
                 ["Report conclusion", "The LSTM ensemble delivered the best observed 24-hour forecast. Feature representations and training sizes differ across model families, so the ranking compares complete pipelines."],
                 [f"Last test day ({facts['last_day_label']})",

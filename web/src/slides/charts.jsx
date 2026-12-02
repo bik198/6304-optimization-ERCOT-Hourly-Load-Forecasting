@@ -97,7 +97,7 @@ export function LineChart({ spec, compact = false, source = DEFAULT_SOURCE }) {
     if (!base) return fmtNum(v);
     return spec.x.hourly ? `${base.label} ${hourLabel(v - base.v)}` : base.label;
   };
-  const xFmt = v => (spec.x.hours ? hourLabel(v) : spec.x.ticks ? tickLabel(v) : fmtNum(v));
+  const xFmt = v => (spec.x.dates?.[v] ?? (spec.x.hours ? hourLabel(v) : spec.x.ticks ? tickLabel(v) : fmtNum(v)));
 
   // De-overlapped end-of-line y positions for visible direct labels (always placed to the right of the line end)
   const labelY = useMemo(() => {
