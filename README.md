@@ -116,3 +116,6 @@ npm run build                 # static site in web/dist/
 ```
 
 Every chart has hover tooltips and a "Show the numbers" table view.
+
+plots added
+
