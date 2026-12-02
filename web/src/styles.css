@@ -1406,3 +1406,112 @@ svg .label { fill: var(--muted); font-size: 11px; font-weight: 600; }
   border-radius: 2px;
   display: inline-block;
 }
+
+
+/* ---------- Interactive Forecast Explorer (1D / 1W / 1M / 3M / 1Y + Date Range) ---------- */
+.fx-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+.fx-presets {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-input);
+  border-radius: 7px;
+  padding: 2px;
+}
+.fx-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  font-weight: 620;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+}
+.fx-btn:hover {
+  background: var(--hover);
+  color: var(--text-bright);
+}
+.fx-btn.active {
+  background: var(--p, var(--btn-primary-bg));
+  color: #fff;
+}
+.fx-dates {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.fx-date-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+.fx-date-label input[type='date'] {
+  background: var(--bg-input);
+  color: var(--text-bright);
+  border: 1px solid var(--border-input);
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-family: var(--mono);
+  font-size: 0.76rem;
+}
+.fx-date-label input[type='date']:focus {
+  outline: none;
+  border-color: var(--p, var(--border-active));
+}
+.fx-arrow {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.fx-mae-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.fx-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-input);
+  font-size: 0.74rem;
+  color: var(--text-main);
+  cursor: pointer;
+  transition: opacity 0.12s, border-color 0.12s;
+}
+.fx-pill:hover {
+  border-color: var(--p, var(--border-active));
+  color: var(--text-bright);
+}
+.fx-pill.off {
+  opacity: 0.5;
+}
+.fx-pill-fixed {
+  cursor: default;
+}
+.fx-pill i {
+  width: 9px;
+  height: 3px;
+  border-radius: 2px;
+  display: inline-block;
+}
+.fx-pill b {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--text-bright);
+}

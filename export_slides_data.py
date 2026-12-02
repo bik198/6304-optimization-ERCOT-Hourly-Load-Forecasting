@@ -575,7 +575,7 @@ def build_slides(eda, notes, facts):
                 [f"#{facts['rank']['ffn_sgd']} · {fmt_number(test_scores.loc['ffn_sgd', 'mae_mw'])} MW", "Feed-forward network, SGD"],
                 [f"{facts['wins']['wins']} of {facts['wins']['days']} days", f"LSTM daily MAE below Ridge ({facts['wins']['share'] * 100:.1f}%)"],
             ],
-            "charts": [chart_scores(frame), chart_full_test_set(frame), chart_last_test_day(frame)],
+            "charts": [chart_scores(frame), {"type": "forecast:explorer", "title": "2026 forecast vs. measured load (interactive date range)"}],
             "callouts": [
                 ["Report conclusion", "The LSTM ensemble delivered the best observed 24-hour forecast. Feature representations and training sizes differ across model families, so the ranking compares complete pipelines."],
                 [f"Last test day ({facts['last_day_label']})",
@@ -671,6 +671,28 @@ def build_overview(eda, facts):
     }
 
 
+def export_test_series(frame: pd.DataFrame) -> None:
+    """Write compact 301-day hourly actuals + model forecasts for the interactive Slide 07 explorer."""
+    ordered = frame.sort_values("timestamp").reset_index(drop=True)
+    days = [d.strftime("%Y-%m-%d") for d in ordered["timestamp"].dt.normalize().drop_duplicates()]
+    assert len(ordered) == len(days) * 24, "Expected complete 24-hour matched days"
+    peak_date = ordered.loc[ordered["actual"].idxmax(), "timestamp"].strftime("%Y-%m-%d")
+    model_keys = ["lstm", "ffn_sgd", "ridge", "ffn_armijo", "svr", "previous_day"]
+    payload = {
+        "days": days,
+        "peakDate": peak_date,
+        "models": [
+            {"key": k, "label": MODEL[k][0], "color": MODEL[k][1], "defaultOn": k in ("lstm", "ffn_sgd", "ridge")}
+            for k in model_keys
+        ],
+        "actual": [int(round(v)) for v in ordered["actual"]],
+        **{k: [int(round(v)) for v in ordered[k]] for k in model_keys},
+    }
+    out = WEB_DATA / "test_series.json"
+    out.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
+    print(f"wrote {out.relative_to(ROOT)} ({out.stat().st_size / 1024:.1f} KB, {len(days)} days / {len(ordered):,} hrs)")
+
+
 def main() -> None:
     eda = json.loads((WEB_DATA / "eda.json").read_text(encoding="utf-8"))
     notes = deck_notes()
@@ -679,6 +701,7 @@ def main() -> None:
             (WEB_DATA / "img").mkdir(exist_ok=True)
             (WEB_DATA / "img" / "lstm_training.png").write_bytes(z.read("ppt/media/image3.png"))
     facts = compute_facts(eda)
+    export_test_series(facts["frame"])
     slides = build_slides(eda, notes, facts)
     for s in slides:  # rail titles must fit one line in the 264px sidebar
         assert len(s["title"]) <= 22, s["title"]

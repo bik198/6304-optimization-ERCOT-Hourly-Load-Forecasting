@@ -47,6 +47,7 @@ const inlineData = {
   'code_steps.json': JSON.parse(readFileSync(join(DATA_DIR, 'code_steps.json'), 'utf8')),
   'slides.json': JSON.parse(readFileSync(join(DATA_DIR, 'slides.json'), 'utf8')),
   'eda.json': JSON.parse(readFileSync(join(DATA_DIR, 'eda.json'), 'utf8')),
+  'test_series.json': JSON.parse(readFileSync(join(DATA_DIR, 'test_series.json'), 'utf8')),
   images: {},
 };
 

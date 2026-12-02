@@ -9,6 +9,7 @@ import { HourProfile } from '../charts/daily';
 import { UriPanels } from '../charts/weather';
 import { SplitRange } from '../charts/splits';
 import { DataPipelineTransform } from '../charts/pipeline';
+import { ForecastExplorer } from '../charts/forecast_explorer';
 
 const INK = 'var(--bright)';
 const colorOf = i => (i == null ? INK : SERIES[i]);
@@ -266,6 +267,7 @@ export function SlideChart({ chart, eda, compact = false, source }) {
     case 'eda:uri': return eda && <UriPanels uri={eda.uri} />;
     case 'eda:splits': return eda && <SplitRange splits={eda.splits} compact={compact} />;
     case 'eda:pipeline': return eda?.pipelineSample && <DataPipelineTransform sample={eda.pipelineSample} compact={compact} />;
+    case 'forecast:explorer': return <ForecastExplorer title={chart.title} compact={compact} source={source} />;
     default: return null;
   }
 }
